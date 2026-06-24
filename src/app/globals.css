@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* Theme tokens — Tailwind v4: biến trong @theme tự sinh utility class
+   (vd --color-brand → bg-brand / text-brand / ring-brand). */
+@theme {
+  --font-sans: var(--font-bvp), system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --color-ground: #f2f7f4;
+  --color-ink: #102420;
+
+  --color-brand: #0e8c6d;
+  --color-brand-dark: #0b6b53;
+  --color-brand-darker: #0a3329;
+  --color-mint: #66e6c2;
+}
+
+html,
+body {
+  min-height: 100vh;
+}
+
+body {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
