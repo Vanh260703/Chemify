@@ -23,7 +23,8 @@ export function useLogin() {
     onSuccess: (res) => {
       setUser(res.user, res.accessToken);
       showToast.success("Đăng nhập thành công", `Chào mừng ${res.user.fullName}!`);
-      router.push(res.user.role === "admin" ? "/" : "/");
+      const isStaff = res.user.role === "admin" || res.user.role === "teacher";
+      router.push(isStaff ? "/admin" : "/");
     },
     onError: (e) => showToast.error(errMsg(e)),
   });

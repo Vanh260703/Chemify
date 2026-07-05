@@ -3,6 +3,7 @@ import { Be_Vietnam_Pro } from "next/font/google";
 import { Toaster } from "sonner";
 import QueryProvider from "@/components/QueryProvider";
 import StoreHydrator from "@/components/StoreHydrator";
+import LoginRequiredModal from "@/components/ui/LoginRequiredModal";
 import "./globals.css";
 
 const beVietnam = Be_Vietnam_Pro({
@@ -27,7 +28,8 @@ export default function RootLayout({
       <body className="min-h-full">
         <StoreHydrator />
         <QueryProvider>{children}</QueryProvider>
-        <Toaster position="top-right" richColors />
+        <LoginRequiredModal />
+        <Toaster position="top-right" richColors closeButton />
       </body>
     </html>
   );

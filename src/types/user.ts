@@ -1,6 +1,7 @@
 import type { ID, ISODate } from "./common";
 
-export type UserRole = "student" | "admin";
+// student = học sinh · teacher = trợ giảng/staff · admin = chủ (toàn quyền)
+export type UserRole = "student" | "teacher" | "admin";
 
 /** Một lần ghi danh (mua) khoá học */
 export interface Enrollment {
@@ -15,6 +16,7 @@ export interface User {
   email: string;
   fullName: string;
   phone?: string;
+  facebook?: string; // link trang Facebook cá nhân (tuỳ chọn)
   role: UserRole;
   avatar?: string;
   googleId?: string;

@@ -1,9 +1,13 @@
 import type { ID, ISODate } from "./common";
 import type { LessonProgress } from "./progress";
 
-/** File PDF đính kèm bài giảng (tối đa 3) */
+/** Loại tài liệu PDF của bài giảng: lý thuyết & bài tập bắt buộc, chữa bài tuỳ chọn */
+export type LessonPdfCategory = "lythuyet" | "baitap" | "chuabai";
+
+/** File PDF đính kèm bài giảng (tối đa 3: lý thuyết / bài tập / chữa bài) */
 export interface LessonPdf {
   name: string;
+  category?: LessonPdfCategory;
   // key trên R2 do BE quản lý; FE tải qua endpoint riêng nên thường không cần
   key?: string;
 }
