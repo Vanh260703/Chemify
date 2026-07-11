@@ -12,10 +12,14 @@ export async function POST(req: NextRequest) {
 
   await delay();
 
-  const { email, password } = parsed.data;
-  const user = db.users.findByEmail(email);
+  // identifier: email (học sinh/admin) hoặc username (trợ giảng)
+  const { identifier, password } = parsed.data;
+  const user = db.users.findByIdentifier(identifier);
   if (!user || user.password !== password) {
-    return NextResponse.json({ message: "Email hoặc mật khẩu không đúng" }, { status: 401 });
+    return NextResponse.json(
+      { message: "Tài khoản hoặc mật khẩu không đúng" },
+      { status: 401 },
+    );
   }
 
   return NextResponse.json({

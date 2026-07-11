@@ -1,9 +1,14 @@
 import { ApiError } from "./auth";
 import type { Order } from "@/types/order";
 import type { User } from "@/types/user";
-import type { SubCourse, Topic, Lesson } from "@/types/course";
+import type { SubCourse, Topic, Lesson, YearlyCourseDetail } from "@/types/course";
 import type { CreateStaffFormData } from "@/schemas/admin";
-import type { SubCourseFormData, TopicFormData, LessonFormData } from "@/schemas/course";
+import type {
+  CourseFormData,
+  SubCourseFormData,
+  TopicFormData,
+  LessonFormData,
+} from "@/schemas/course";
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
@@ -27,6 +32,14 @@ export const adminApi = {
   /** Tạo tài khoản trợ giảng */
   createStaff: (data: CreateStaffFormData) =>
     post<{ user: User }>("/api/admin/staff", data),
+
+  /** Tạo khoá năm mới (nháp) */
+  createCourse: (data: CourseFormData) =>
+    post<{ course: YearlyCourseDetail }>("/api/admin/courses", data),
+
+  /** Sửa metadata khoá năm (giá / mô tả / xuất bản) */
+  updateCourse: (courseId: string, data: CourseFormData) =>
+    patch<{ course: YearlyCourseDetail }>(`/api/admin/courses/${courseId}`, data),
 
   /** Thêm khoá nhỏ vào 1 khoá năm */
   createSubCourse: (courseId: string, data: SubCourseFormData) =>

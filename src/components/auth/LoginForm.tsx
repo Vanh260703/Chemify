@@ -3,7 +3,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { Mail, Lock } from "lucide-react";
+import { User, Lock } from "lucide-react";
 import { loginSchema, type LoginFormData } from "@/schemas/auth";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
@@ -22,14 +22,15 @@ export default function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+      {/* Học sinh/admin: email · Trợ giảng: username hệ thống cấp (vd gv001) */}
       <Input
-        label="Email"
-        type="email"
-        placeholder="ban@email.com"
-        autoComplete="email"
-        icon={<Mail size={18} />}
-        error={errors.email?.message}
-        {...register("email")}
+        label="Email hoặc tên đăng nhập"
+        type="text"
+        placeholder="ban@email.com hoặc gv001"
+        autoComplete="username"
+        icon={<User size={18} />}
+        error={errors.identifier?.message}
+        {...register("identifier")}
       />
       <Input
         label="Mật khẩu"

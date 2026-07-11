@@ -46,6 +46,8 @@ const users: UserRecord[] = [
   // --- Nhân sự / trợ giảng (do admin tạo) ---
   {
     id: "u_teacher1",
+    // Trợ giảng đăng nhập bằng USERNAME (hệ thống cấp) — email chỉ để liên hệ/nhận thông tin
+    username: "gv001",
     fullName: "Cô Nguyễn Thị Lan",
     email: "co.lan@demo.com",
     phone: "0911111111",
@@ -55,6 +57,7 @@ const users: UserRecord[] = [
   },
   {
     id: "u_teacher2",
+    username: "gv002",
     fullName: "Thầy Trần Văn Hùng",
     email: "thay.hung@demo.com",
     phone: "0922222222",
@@ -145,6 +148,7 @@ const orders: Order[] = [
 export function toPublicUser(u: UserRecord): User {
   return {
     id: u.id,
+    username: u.username,
     fullName: u.fullName,
     email: u.email,
     phone: u.phone,
@@ -255,14 +259,50 @@ const course2k10: YearlyCourseDetail = {
   ],
 };
 
+/** Khoá NHÁP (chưa xuất bản) — demo trạng thái "Ẩn" ở admin; KHÔNG hiện với học sinh.
+ *  Đang soạn dở: mới có 1 khoá nhỏ + 1 chương + vài bài. */
+const courseDraft2k11: YearlyCourseDetail = {
+  id: "yc_2k11_2028",
+  title: "LIVEVIP 2K11 — Nền tảng 2028",
+  year: 2028,
+  targetYear: "2k11",
+  price: 2_000_000,
+  description:
+    "Khoá Hoá nền tảng cho học sinh 2k11 — đang soạn nội dung, dự kiến mở bán cuối năm.",
+  isPublished: false, // NHÁP
+  isFeatured: false,
+  createdBy: "u_admin",
+  subCourses: [
+    {
+      id: "sc11_nentang",
+      title: "Nền tảng Hoá 10",
+      order: 1,
+      topics: [
+        { id: "tp11_nt1", title: "Chương 1: Mở đầu hoá học", order: 1, lessons: makeLessons("x11nt1", 3) },
+      ],
+    },
+  ],
+};
+
 /** Tất cả khoá năm, theo thứ tự ưu tiên: lớp lớn nhất / gần thi đại học nhất đứng đầu
- *  (2k9 thi năm nay → ưu tiên trước 2k10). */
-const allCourses: YearlyCourseDetail[] = [course2k9, course2k10];
+ *  (2k9 thi năm nay → ưu tiên trước 2k10). Khoá nháp để cuối. */
+const allCourses: YearlyCourseDetail[] = [course2k9, course2k10, courseDraft2k11];
 
 export const db = {
   users: {
     findByEmail: (email: string) =>
       users.find((u) => u.email.toLowerCase() === email.toLowerCase()),
+
+    /** Đăng nhập: học sinh/admin bằng EMAIL; trợ giảng CHỈ bằng USERNAME (gv001…) —
+     *  email của trợ giảng chỉ để liên hệ/quên mật khẩu, KHÔNG đăng nhập được (khách chốt). */
+    findByIdentifier: (identifier: string) => {
+      const idLower = identifier.trim().toLowerCase();
+      return users.find((u) =>
+        u.role === "teacher"
+          ? u.username?.toLowerCase() === idLower
+          : u.email.toLowerCase() === idLower,
+      );
+    },
 
     findById: (id: string) => users.find((u) => u.id === id),
 
@@ -272,29 +312,39 @@ export const db = {
     /** Danh sách nhân sự: chủ (admin) + trợ giảng (teacher) */
     getStaff: (): User[] => users.filter((u) => u.role !== "student").map(toPublicUser),
 
-    /** Tạo nhân sự mới (admin thêm trợ giảng). Mock tự sinh mật khẩu tạm;
-     *  BE thật (hướng dự kiến, chờ chốt với khách): tạo tài khoản giảng dạy + mật khẩu rồi gửi qua email. */
+    /** Tạo nhân sự mới (admin thêm trợ giảng). ✅ Đã chốt với khách:
+     *  hệ thống cấp USERNAME (gv001, gv002…) + mật khẩu, gửi về email cá nhân;
+     *  trợ giảng đăng nhập bằng username, email chỉ để liên hệ. Mock sinh sẵn cả hai. */
     createStaff: (data: { fullName: string; email: string; phone?: string }): User => {
+      // Username kế tiếp theo số lớn nhất hiện có (gv001 → gv002 → …)
+      const maxNum = users.reduce((m, u) => {
+        const n = Number(u.username?.match(/^gv(\d+)$/)?.[1] ?? 0);
+        return Math.max(m, n);
+      }, 0);
       const record: UserRecord = {
         id: "u_tc_" + Math.random().toString(36).slice(2, 8),
+        username: "gv" + String(maxNum + 1).padStart(3, "0"),
         role: "teacher",
         createdAt: new Date().toISOString(),
-        password: Math.random().toString(36).slice(2, 10), // tạm — thực tế BE sinh & gửi email
+        password: Math.random().toString(36).slice(2, 10), // tạm — BE thật sinh & gửi email
         ...data,
       };
       users.push(record);
       return toPublicUser(record);
     },
 
-    /** Cấp enrollment cho user sau khi thanh toán thành công */
-    enroll: (userId: string, courseId: string): User | null => {
+    /** Cấp enrollment cho user sau khi thanh toán thành công (orderId trỏ về đơn đã trả) */
+    enroll: (userId: string, courseId: string, orderId?: string): User | null => {
       const user = users.find((u) => u.id === userId);
       if (!user) return null;
       if (!user.enrollments) user.enrollments = [];
       const already = user.enrollments.some((e) => e.courseId === courseId);
       if (!already) {
-        const orderId = "ord_mock_" + Math.random().toString(36).slice(2, 8);
-        user.enrollments.push({ courseId, enrolledAt: new Date().toISOString(), orderId });
+        user.enrollments.push({
+          courseId,
+          enrolledAt: new Date().toISOString(),
+          orderId: orderId ?? "ord_mock_" + Math.random().toString(36).slice(2, 8),
+        });
       }
       return toPublicUser(user);
     },
@@ -325,11 +375,71 @@ export const db = {
   },
 
   courses: {
-    /** Tất cả khoá năm (theo thứ tự ưu tiên) */
+    /** Tất cả khoá năm — cho khu quản trị (gồm cả khoá NHÁP chưa xuất bản) */
     getAll: (): YearlyCourseDetail[] => allCourses,
+
+    /** Khoá năm ĐÃ XUẤT BẢN — cho trang học sinh (ẩn khoá nháp) */
+    getPublished: (): YearlyCourseDetail[] => allCourses.filter((c) => c.isPublished),
 
     /** Khoá năm ưu tiên hiển thị nổi bật (đầu danh sách) */
     getFeatured: (): YearlyCourseDetail => allCourses[0],
+
+    /** Tạo khoá năm mới (admin) — mặc định NHÁP (chưa xuất bản), nội dung rỗng */
+    createCourse: (
+      createdBy: string,
+      data: {
+        title: string;
+        targetYear: string;
+        year: number;
+        price: number;
+        description: string;
+        isFeatured?: boolean;
+        thumbnail?: string;
+      },
+    ): YearlyCourseDetail => {
+      const course: YearlyCourseDetail = {
+        id: "yc_" + Math.random().toString(36).slice(2, 8),
+        title: data.title,
+        year: data.year,
+        targetYear: data.targetYear,
+        price: data.price,
+        description: data.description,
+        thumbnail: data.thumbnail,
+        isPublished: false, // nháp — admin xuất bản sau khi dựng xong nội dung
+        isFeatured: data.isFeatured ?? false,
+        createdBy,
+        subCourses: [],
+      };
+      allCourses.push(course);
+      return course;
+    },
+
+    /** Sửa metadata khoá năm (admin) — gồm giá & bật/tắt xuất bản */
+    updateCourse: (
+      courseId: string,
+      patch: {
+        title?: string;
+        targetYear?: string;
+        year?: number;
+        price?: number;
+        description?: string;
+        isFeatured?: boolean;
+        isPublished?: boolean;
+        thumbnail?: string;
+      },
+    ): YearlyCourseDetail | null => {
+      const course = allCourses.find((c) => c.id === courseId);
+      if (!course) return null;
+      if (patch.title !== undefined) course.title = patch.title;
+      if (patch.targetYear !== undefined) course.targetYear = patch.targetYear;
+      if (patch.year !== undefined) course.year = patch.year;
+      if (patch.price !== undefined) course.price = patch.price;
+      if (patch.description !== undefined) course.description = patch.description;
+      if (patch.isFeatured !== undefined) course.isFeatured = patch.isFeatured;
+      if (patch.isPublished !== undefined) course.isPublished = patch.isPublished;
+      if (patch.thumbnail !== undefined) course.thumbnail = patch.thumbnail; // giữ ảnh cũ nếu không đổi
+      return course;
+    },
 
     /** Tìm 1 khoá năm theo id */
     getById: (id: string) => allCourses.find((c) => c.id === id) ?? null,
@@ -454,17 +564,52 @@ export const db = {
     const store = new Map<string, Entry>();
     const key = (userId: string, lessonId: string) => `${userId}:${lessonId}`;
 
+    // Grace window 15p — giả lập Redis `watch:{userId}:{lessonId}` TTL 900s của BE thật:
+    // gọi lại watch-session trong 15p (refresh trang, mở tab mới) → KHÔNG trừ thêm lượt.
+    // (FE còn lớp cache client 15p trong useWatchSession — đây là lớp server, sống qua F5.)
+    const GRACE_MS = 15 * 60 * 1000;
+    const graceUntil = new Map<string, number>(); // key → thời điểm hết grace (epoch ms)
+
+    // Seed vài tiến độ mẫu để màn admin/teacher xem tiến độ có dữ liệu (BE thật lấy từ MongoDB).
+    const seed = (userId: string, lessonId: string, viewCount: number, positionSec: number, isCompleted: boolean) =>
+      store.set(key(userId, lessonId), { viewCount, positionSec, isCompleted });
+    // u_st1 (An) — đang học chương 1: xong 4 bài, dở bài 5
+    seed("u_st1", "ct1_l1", 2, 3600, true);
+    seed("u_st1", "ct1_l2", 1, 4500, true);
+    seed("u_st1", "ct1_l3", 3, 3600, true);
+    seed("u_st1", "ct1_l4", 1, 4500, true);
+    seed("u_st1", "ct1_l5", 2, 1200, false);
+    // u_st2 (Bình) — học chăm: xong cả chương 1 + 3 bài chương 2
+    for (let i = 1; i <= 6; i++) seed("u_st2", `ct1_l${i}`, 1, 3600, true);
+    for (let i = 1; i <= 3; i++) seed("u_st2", `ct2_l${i}`, 1, 3600, true);
+    seed("u_st2", "ct2_l4", 1, 900, false);
+    // u_st4 (Dung) — mới bắt đầu
+    seed("u_st4", "ct1_l1", 1, 3600, true);
+    seed("u_st4", "ct1_l2", 1, 600, false);
+    // u_st6 (Hoa) — học cả 2 khoá
+    seed("u_st6", "ct1_l1", 1, 3600, true);
+    seed("u_st6", "ct1_l2", 2, 3600, true);
+    seed("u_st6", "x10nt1_l1", 1, 3600, true);
+    seed("u_st6", "x10nt1_l2", 1, 1500, false);
+    // u_st3 (Cường, khoá 2k10) — xong 3 bài đầu
+    for (let i = 1; i <= 3; i++) seed("u_st3", `x10nt1_l${i}`, 1, 3600, true);
+    seed("u_st3", "x10nt1_l4", 2, 800, false);
+
     return {
       get: (userId: string, lessonId: string): Entry =>
         store.get(key(userId, lessonId)) ?? { viewCount: 0, positionSec: 0, isCompleted: false },
 
-      /** Tăng 1 lượt xem; trả về số lượt còn lại, hoặc null nếu đã hết */
+      /** Trừ 1 lượt xem; trả về số lượt còn lại, hoặc null nếu đã hết.
+       *  Trong grace window 15p → dùng lại phiên cũ, không trừ thêm. */
       consumeView: (userId: string, lessonId: string, maxViews: number): number | null => {
         const k = key(userId, lessonId);
         const e = store.get(k) ?? { viewCount: 0, positionSec: 0, isCompleted: false };
+        // Còn trong grace → không trừ (kể cả vừa dùng lượt cuối — phiên đó đã "trả tiền")
+        if ((graceUntil.get(k) ?? 0) > Date.now()) return maxViews - e.viewCount;
         if (e.viewCount >= maxViews) return null;
         e.viewCount += 1;
         store.set(k, e);
+        graceUntil.set(k, Date.now() + GRACE_MS);
         return maxViews - e.viewCount;
       },
 
@@ -489,6 +634,25 @@ export const db = {
 
     findById: (id: string) => orders.find((o) => o.id === id) ?? null,
 
+    /** Tạo đơn ĐÃ thanh toán — luồng mock-confirm demo (để admin thấy đơn + doanh thu).
+     *  BE thật: POST /api/orders tạo `pending` → webhook Sepay chốt `paid`. */
+    createPaid: (userId: string, courseId: string, amount: number): Order => {
+      const now = new Date().toISOString();
+      const order: Order = {
+        id: "ord_" + Math.random().toString(36).slice(2, 8),
+        orderCode: "HOACHEM-MOCK-" + Math.random().toString(36).slice(2, 6).toUpperCase(),
+        userId,
+        courseId,
+        amount,
+        status: "paid",
+        paymentMethod: "mock",
+        paidAt: now,
+        createdAt: now,
+      };
+      orders.push(order);
+      return order;
+    },
+
     /** Admin xác nhận đã nhận tiền: chốt paid + cấp enrollment cho học sinh */
     markPaid: (orderId: string): Order | null => {
       const order = orders.find((o) => o.id === orderId);
@@ -496,7 +660,7 @@ export const db = {
       if (order.status !== "paid") {
         order.status = "paid";
         order.paidAt = new Date().toISOString();
-        db.users.enroll(order.userId, order.courseId);
+        db.users.enroll(order.userId, order.courseId, order.id);
       }
       return order;
     },
@@ -534,6 +698,88 @@ export const db = {
         courseCount: allCourses.filter((c) => c.isPublished).length,
         enrollmentCount,
         revenueByMonth,
+      };
+    },
+
+    /** Tiến độ rút gọn 1 học sinh (cho cột % ở bảng học sinh) */
+    studentProgressStat: (userId: string): { done: number; total: number; percent: number } => {
+      const user = users.find((u) => u.id === userId);
+      let total = 0;
+      let done = 0;
+      for (const e of user?.enrollments ?? []) {
+        const course = allCourses.find((c) => c.id === e.courseId);
+        if (!course) continue;
+        for (const sc of course.subCourses)
+          for (const t of sc.topics)
+            for (const l of t.lessons) {
+              total += 1;
+              if (db.progress.get(userId, l.id).isCompleted) done += 1;
+            }
+      }
+      return { done, total, percent: total ? Math.round((done / total) * 100) : 0 };
+    },
+
+    /** Tiến độ chi tiết 1 học sinh trên các khoá đã mua — cho màn admin/teacher xem chi tiết.
+     *  BE thật: query lesson_progress theo userId, gộp theo cây khoá (xem DATABASE_SCHEMA.md). */
+    getStudentProgress: (userId: string) => {
+      const user = users.find((u) => u.id === userId);
+      if (!user) return null;
+
+      const courses = (user.enrollments ?? [])
+        .map((e) => allCourses.find((c) => c.id === e.courseId))
+        .filter((c): c is YearlyCourseDetail => !!c)
+        .map((course) => {
+          let total = 0;
+          let done = 0;
+          let viewsUsed = 0;
+          const subCourses = course.subCourses.map((sc) => {
+            let scTotal = 0;
+            let scDone = 0;
+            const topics = sc.topics.map((t) => ({
+              id: t.id,
+              title: t.title,
+              lessons: t.lessons.map((l) => {
+                const p = db.progress.get(userId, l.id);
+                total += 1;
+                scTotal += 1;
+                if (p.isCompleted) {
+                  done += 1;
+                  scDone += 1;
+                }
+                viewsUsed += p.viewCount;
+                return {
+                  id: l.id,
+                  title: l.title,
+                  isCompleted: p.isCompleted,
+                  viewCount: p.viewCount,
+                  maxViews: l.maxViews,
+                  positionSec: p.positionSec,
+                  videoDuration: l.videoDuration,
+                };
+              }),
+            }));
+            return { id: sc.id, title: sc.title, done: scDone, total: scTotal, topics };
+          });
+          return {
+            id: course.id,
+            title: course.title,
+            targetYear: course.targetYear,
+            done,
+            total,
+            percent: total ? Math.round((done / total) * 100) : 0,
+            viewsUsed,
+            subCourses,
+          };
+        });
+
+      const total = courses.reduce((s, c) => s + c.total, 0);
+      const done = courses.reduce((s, c) => s + c.done, 0);
+      return {
+        user: toPublicUser(user),
+        done,
+        total,
+        percent: total ? Math.round((done / total) * 100) : 0,
+        courses,
       };
     },
   },

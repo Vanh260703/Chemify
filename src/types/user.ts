@@ -14,6 +14,8 @@ export interface Enrollment {
 export interface User {
   id: ID;
   email: string;
+  /** Tên đăng nhập riêng — CHỈ trợ giảng có (vd "gv001"); học sinh/admin đăng nhập bằng email */
+  username?: string;
   fullName: string;
   phone?: string;
   facebook?: string; // link trang Facebook cá nhân (tuỳ chọn)

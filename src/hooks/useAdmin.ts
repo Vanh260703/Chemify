@@ -4,9 +4,14 @@ import { useMutation } from "@tanstack/react-query";
 import { adminApi } from "@/lib/api/admin";
 import type { Order } from "@/types/order";
 import type { User } from "@/types/user";
-import type { SubCourse, Topic, Lesson } from "@/types/course";
+import type { SubCourse, Topic, Lesson, YearlyCourseDetail } from "@/types/course";
 import type { CreateStaffFormData } from "@/schemas/admin";
-import type { SubCourseFormData, TopicFormData, LessonFormData } from "@/schemas/course";
+import type {
+  CourseFormData,
+  SubCourseFormData,
+  TopicFormData,
+  LessonFormData,
+} from "@/schemas/course";
 
 export function useConfirmOrder() {
   return useMutation<{ order: Order }, Error, string>({
@@ -17,6 +22,18 @@ export function useConfirmOrder() {
 export function useCreateStaff() {
   return useMutation<{ user: User }, Error, CreateStaffFormData>({
     mutationFn: (data) => adminApi.createStaff(data),
+  });
+}
+
+export function useCreateCourse() {
+  return useMutation<{ course: YearlyCourseDetail }, Error, CourseFormData>({
+    mutationFn: (data) => adminApi.createCourse(data),
+  });
+}
+
+export function useUpdateCourse() {
+  return useMutation<{ course: YearlyCourseDetail }, Error, { courseId: string; data: CourseFormData }>({
+    mutationFn: ({ courseId, data }) => adminApi.updateCourse(courseId, data),
   });
 }
 

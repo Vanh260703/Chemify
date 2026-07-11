@@ -13,6 +13,7 @@ import { formatDate } from "@/lib/format";
 
 interface StaffRow {
   id: string;
+  username?: string; // tên đăng nhập hệ thống cấp — chỉ trợ giảng có
   fullName: string;
   email: string;
   phone?: string;
@@ -52,7 +53,7 @@ export default function StaffManager({ staff }: { staff: StaffRow[] }) {
       onSuccess: ({ user }) => {
         showToast.success(
           `Đã thêm trợ giảng ${user.fullName}`,
-          `Thông tin đăng nhập sẽ được gửi tới ${user.email}`,
+          `Tên đăng nhập "${user.username}" và mật khẩu sẽ được gửi tới ${user.email}`,
         );
         reset();
         setOpen(false);
@@ -98,7 +99,14 @@ export default function StaffManager({ staff }: { staff: StaffRow[] }) {
                       <span className="grid h-9 w-9 flex-none place-items-center rounded-full bg-brand/10 text-xs font-bold text-brand">
                         {s.fullName.charAt(0)}
                       </span>
-                      <span className="font-medium text-ink">{s.fullName}</span>
+                      <div>
+                        <p className="font-medium text-ink">{s.fullName}</p>
+                        {s.username && (
+                          <p className="font-mono text-[11px] text-slate-400" title="Tên đăng nhập">
+                            {s.username}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   </td>
                   <td className="px-5 py-3">
@@ -168,8 +176,10 @@ export default function StaffManager({ staff }: { staff: StaffRow[] }) {
               <div className="flex gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-500">
                 <Mail size={15} className="mt-0.5 flex-none text-brand" />
                 <p>
-                  <span className="font-semibold text-slate-600">Không cần nhập mật khẩu.</span> Khi
-                  bấm tạo, hệ thống sẽ tự tạo tài khoản giảng dạy + mật khẩu và gửi vào email trên.
+                  <span className="font-semibold text-slate-600">Không cần nhập mật khẩu.</span> Hệ
+                  thống sẽ cấp <span className="font-semibold text-slate-600">tên đăng nhập</span>{" "}
+                  (vd gv003) + mật khẩu và gửi vào email trên. Trợ giảng đăng nhập bằng tên đăng
+                  nhập; email chỉ dùng để liên hệ.
                 </p>
               </div>
 

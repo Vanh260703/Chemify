@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   GraduationCap,
   Pencil,
+  AtSign,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/userStore";
 import { useAuthHydrated } from "@/hooks/useAuthHydrated";
@@ -55,6 +56,10 @@ export default function ProfileView() {
   const enrollmentCount = user.enrollments?.length ?? 0;
 
   const rows: { icon: typeof Mail; label: string; value: ReactNode }[] = [
+    // Trợ giảng có tên đăng nhập riêng (hệ thống cấp) — email chỉ để liên hệ
+    ...(user.username
+      ? [{ icon: AtSign, label: "Tên đăng nhập", value: user.username as ReactNode }]
+      : []),
     { icon: Mail, label: "Email", value: user.email },
     { icon: Phone, label: "Số điện thoại", value: user.phone || "Chưa cập nhật" },
     {

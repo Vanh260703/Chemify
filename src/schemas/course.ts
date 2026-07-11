@@ -1,5 +1,18 @@
 import { z } from "zod";
 
+// Tạo/sửa khoá năm (YearlyCourse). isPublished chỉ dùng khi sửa (tạo mới luôn = nháp).
+export const courseFormSchema = z.object({
+  title: z.string().min(2, "Tên khoá tối thiểu 2 ký tự"),
+  targetYear: z.string().min(1, "Nhập đối tượng (vd 2k11)"),
+  year: z.coerce.number({ message: "Nhập năm học" }).int().min(2020, "Năm không hợp lệ"),
+  price: z.coerce.number({ message: "Nhập giá" }).positive("Giá phải lớn hơn 0"),
+  description: z.string().min(10, "Mô tả tối thiểu 10 ký tự"),
+  isFeatured: z.boolean().optional().default(false),
+  isPublished: z.boolean().optional().default(false),
+  thumbnailName: z.string().optional(), // demo: chỉ lưu tên file ảnh bìa
+});
+export type CourseFormData = z.infer<typeof courseFormSchema>;
+
 // Tạo khoá nhỏ (SubCourse) trong 1 khoá năm
 export const subCourseFormSchema = z.object({
   title: z.string().min(2, "Tên khoá nhỏ tối thiểu 2 ký tự"),

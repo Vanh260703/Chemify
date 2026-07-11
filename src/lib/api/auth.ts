@@ -39,7 +39,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
  * API auth — gọi tới Next API routes (app/api/auth/*).
  * Hiện route dùng mock-db chạy server-side; khi có BE thật chỉ cần đổi URL.
  *
- * Tài khoản demo: hocsinh@demo.com / admin@demo.com — mật khẩu: 123456
+ * Tài khoản demo: hocsinh@demo.com / admin@demo.com / gv001 (trợ giảng) — mật khẩu: 123456
  */
 export const authApi = {
   login: (data: LoginFormData) => post<AuthResult>("/api/auth/login", data),

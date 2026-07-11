@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-// Đăng nhập
+// Đăng nhập — identifier nhận email (học sinh/admin) HOẶC username (trợ giảng, vd gv001)
 export const loginSchema = z.object({
-  email: z.string().email("Email không hợp lệ"),
+  identifier: z.string().min(1, "Nhập email hoặc tên đăng nhập"),
   password: z.string().min(6, "Mật khẩu tối thiểu 6 ký tự"),
 });
 export type LoginFormData = z.infer<typeof loginSchema>;

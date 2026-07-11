@@ -5,6 +5,7 @@ import { Play, Lock, Clock, FileText, Eye, Infinity as InfinityIcon } from "luci
 import type { Lesson } from "@/types/course";
 import { useAuthStore } from "@/stores/userStore";
 import { useLoginGate } from "@/stores/loginGateStore";
+import { canAccessCourse, isStaff } from "@/lib/access";
 import { formatDuration } from "@/lib/format";
 
 export default function LessonRow({
@@ -18,10 +19,11 @@ export default function LessonRow({
 }) {
   const user = useAuthStore((s) => s.user);
   const showLoginGate = useLoginGate((s) => s.show);
+  const staff = isStaff(user);
   const isEnrolled = !!user?.enrollments?.some((e) => e.courseId === courseId);
 
-  // Mở khoá khi: bài học thử, hoặc đã đăng nhập + đã mua
-  const unlocked = lesson.isFreePreview || isEnrolled;
+  // Mở khoá khi: bài học thử, đã mua, hoặc admin/teacher (xem để quản lý)
+  const unlocked = lesson.isFreePreview || canAccessCourse(user, courseId);
 
   return (
     <Link
@@ -57,8 +59,8 @@ export default function LessonRow({
             </span>
           )}
 
-          {/* Lượt xem: học thử = không giới hạn; bài thường chỉ hiện khi đã mua */}
-          {lesson.isFreePreview ? (
+          {/* Lượt xem: học thử & staff = vô hạn; học sinh chỉ hiện khi đã mua */}
+          {lesson.isFreePreview || staff ? (
             <span className="inline-flex items-center gap-1">
               <InfinityIcon size={13} /> Không giới hạn
             </span>

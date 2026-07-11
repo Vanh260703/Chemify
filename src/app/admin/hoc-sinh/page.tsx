@@ -13,6 +13,7 @@ export default function AdminStudentsPage() {
     courses: (s.enrollments ?? []).map(
       (e) => db.courses.getById(e.courseId)?.targetYear.toUpperCase() ?? "—",
     ),
+    progress: db.admin.studentProgressStat(s.id),
   }));
 
   return <StudentTable students={students} />;

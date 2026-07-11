@@ -18,6 +18,7 @@ import LessonResources from "./LessonResources";
 import { showToast } from "@/lib/toast";
 import { formatDuration } from "@/lib/format";
 import { useAuthStore } from "@/stores/userStore";
+import { canAccessCourse } from "@/lib/access";
 
 export default function LearnView({
   courseId,
@@ -35,8 +36,8 @@ export default function LearnView({
   const watch = useWatchSession(lesson.id);
   const report = useReportProgress(lesson.id);
 
-  const isEnrolled = !!user?.enrollments?.some((e) => e.courseId === courseId);
-  const isLocked = !lesson.isFreePreview && !isEnrolled;
+  // Mở khoá cho: bài học thử, học sinh đã mua, hoặc admin/teacher (xem để quản lý)
+  const isLocked = !lesson.isFreePreview && !canAccessCourse(user, courseId);
 
   useEffect(() => {
     if (watch.isError) {
@@ -137,7 +138,7 @@ export default function LearnView({
                             active ? "bg-brand/10 font-medium text-brand" : "text-slate-600 hover:bg-slate-50"
                           }`}
                         >
-                          {l.isFreePreview ? (
+                          {l.isFreePreview || canAccessCourse(user, courseId) ? (
                             <Play size={15} className="flex-none" />
                           ) : (
                             <Lock size={14} className="flex-none text-slate-400" />

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Check, ShoppingCart } from "lucide-react";
+import { Check, ShoppingCart, ShieldCheck } from "lucide-react";
 import { useAuthStore } from "@/stores/userStore";
 import { useLoginGate } from "@/stores/loginGateStore";
+import { isStaff } from "@/lib/access";
 import { formatPrice } from "@/lib/format";
 
 export default function BuyCourseCta({
@@ -27,16 +28,22 @@ export default function BuyCourseCta({
   const btnDark =
     "inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-dark";
   const btnCls = variant === "dark" ? btnDark : btnLight;
+  const badgeCls = `inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold ${
+    variant === "dark" ? "bg-brand/10 text-brand" : "bg-white/20 text-white"
+  } ${className}`;
+
+  // Admin/teacher: xem để quản lý — không mua, không hiện giá
+  if (isStaff(user)) {
+    return (
+      <span className={badgeCls}>
+        <ShieldCheck size={16} /> Chế độ quản trị — xem toàn bộ
+      </span>
+    );
+  }
 
   if (isEnrolled) {
     return (
-      <span
-        className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold ${
-          variant === "dark"
-            ? "bg-brand/10 text-brand"
-            : "bg-white/20 text-white"
-        } ${className}`}
-      >
+      <span className={badgeCls}>
         <Check size={16} /> Đã sở hữu khoá học
       </span>
     );
