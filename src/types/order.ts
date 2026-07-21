@@ -12,7 +12,13 @@ export interface Order {
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   sepayTxId?: string;
+  /** Transaction (direction: in) đã reconcile — cấp paid. Null khi chưa có tiền vào */
+  paymentTxId?: ID;
+  /** Transaction (direction: out) đã reconcile — cấp refunded. Null khi chưa hoàn */
+  refundTxId?: ID;
   paidAt?: ISODate;
+  /** Đặt khi tx out reconcile thành công */
+  refundedAt?: ISODate;
   createdAt?: ISODate;
   updatedAt?: ISODate;
 }

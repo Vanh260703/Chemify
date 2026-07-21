@@ -1,10 +1,11 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { adminApi } from "@/lib/api/admin";
 import type { Order } from "@/types/order";
 import type { User } from "@/types/user";
 import type { SubCourse, Topic, Lesson, YearlyCourseDetail } from "@/types/course";
+import type { PaymentTransaction, PaymentTransactionDetail } from "@/types/payment-transaction";
 import type { CreateStaffFormData } from "@/schemas/admin";
 import type {
   CourseFormData,
@@ -12,6 +13,10 @@ import type {
   TopicFormData,
   LessonFormData,
 } from "@/schemas/course";
+import type {
+  MatchTransactionFormData,
+  IgnoreTransactionFormData,
+} from "@/schemas/payment-transaction";
 
 export function useConfirmOrder() {
   return useMutation<{ order: Order }, Error, string>({
@@ -58,5 +63,34 @@ export function useCreateLesson() {
 export function useUpdateLesson() {
   return useMutation<{ lesson: Lesson }, Error, { lessonId: string; data: LessonFormData }>({
     mutationFn: ({ lessonId, data }) => adminApi.updateLesson(lessonId, data),
+  });
+}
+
+/** Chi tiết 1 giao dịch đối soát (gồm rawPayload + gợi ý order) — chỉ gọi khi mở modal xử lý */
+export function usePaymentTransactionDetail(id: string | null) {
+  return useQuery<{ transaction: PaymentTransactionDetail }, Error>({
+    queryKey: ["admin", "payment-transaction", id],
+    queryFn: () => adminApi.getPaymentTransaction(id as string),
+    enabled: !!id,
+  });
+}
+
+export function useMatchPaymentTransaction() {
+  return useMutation<
+    { transaction: PaymentTransaction; order: Order },
+    Error,
+    { id: string; data: MatchTransactionFormData }
+  >({
+    mutationFn: ({ id, data }) => adminApi.matchPaymentTransaction(id, data),
+  });
+}
+
+export function useIgnorePaymentTransaction() {
+  return useMutation<
+    { transaction: PaymentTransaction },
+    Error,
+    { id: string; data: IgnoreTransactionFormData }
+  >({
+    mutationFn: ({ id, data }) => adminApi.ignorePaymentTransaction(id, data),
   });
 }

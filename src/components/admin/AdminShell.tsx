@@ -2,19 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, ShieldAlert } from "lucide-react";
+import { LogOut, ShieldAlert, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAuthStore } from "@/stores/userStore";
+import { useSidebarStore } from "@/stores/sidebarStore";
 import { useAuthHydrated } from "@/hooks/useAuthHydrated";
 import { showToast } from "@/lib/toast";
 import AdminSidebar from "./AdminSidebar";
 
 // Các mục chỉ dành cho chủ (admin) — trợ giảng bị chặn
-const ADMIN_ONLY_PREFIXES = ["/admin/don-hang", "/admin/nhan-su"];
+const ADMIN_ONLY_PREFIXES = ["/admin/don-hang", "/admin/doi-soat", "/admin/nhan-su"];
 
 /** Khung khu quản trị: cho chủ (admin) + trợ giảng (teacher); lọc quyền theo role. */
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const collapsedSidebar = useSidebarStore((s) => s.collapsed);
+  const toggleSidebar = useSidebarStore((s) => s.toggle);
   const pathname = usePathname();
   // Chờ zustand persist rehydrate xong để biết chính xác user (tránh chớp "không có quyền").
   const hydrated = useAuthHydrated();
@@ -63,7 +66,16 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           <p className="text-sm font-semibold text-ink lg:hidden">
             {isTeacher ? "Trợ giảng" : "Quản trị"}
           </p>
-          <div className="hidden lg:block" />
+          {/* Nút thu gọn/mở rộng sidebar — chỉ desktop */}
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            title={collapsedSidebar ? "Mở rộng menu" : "Thu gọn menu"}
+            aria-label={collapsedSidebar ? "Mở rộng menu" : "Thu gọn menu"}
+            className="hidden h-9 w-9 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-ink lg:grid"
+          >
+            {collapsedSidebar ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
           <div className="flex items-center gap-3">
             <div className="text-right leading-tight">
               <p className="text-sm font-semibold text-ink">{user.fullName}</p>
@@ -92,7 +104,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 </div>
                 <h2 className="text-lg font-bold text-ink">Mục này chỉ dành cho chủ</h2>
                 <p className="mt-2 text-sm text-slate-500">
-                  Trợ giảng không có quyền xem đơn hàng và nhân sự.
+                  Trợ giảng không có quyền xem đơn hàng, đối soát tiền và nhân sự.
                 </p>
                 <Link
                   href="/admin"

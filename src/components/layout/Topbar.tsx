@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboard } from "lucide-react";
+import { LayoutDashboard, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAuthStore } from "@/stores/userStore";
+import { useSidebarStore } from "@/stores/sidebarStore";
 import Logo from "@/components/ui/Logo";
 import UserMenu from "@/components/layout/UserMenu";
 
 export default function Topbar() {
   const user = useAuthStore((s) => s.user);
+  const collapsed = useSidebarStore((s) => s.collapsed);
+  const toggleSidebar = useSidebarStore((s) => s.toggle);
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-5 backdrop-blur">
@@ -15,7 +18,16 @@ export default function Topbar() {
       <div className="lg:hidden">
         <Logo tone="light" />
       </div>
-      <div className="hidden lg:block" />
+      {/* Nút thu gọn/mở rộng sidebar — chỉ desktop (mobile không có sidebar) */}
+      <button
+        type="button"
+        onClick={toggleSidebar}
+        title={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+        aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+        className="hidden h-9 w-9 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-ink lg:grid"
+      >
+        {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+      </button>
 
       <div className="flex items-center gap-3">
         {user ? (

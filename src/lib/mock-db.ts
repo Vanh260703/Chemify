@@ -1,6 +1,7 @@
 import type { User } from "@/types/user";
 import type { YearlyCourseDetail, SubCourse, Topic, Lesson, LessonPdf } from "@/types/course";
 import type { Order } from "@/types/order";
+import type { PaymentTransaction, SuggestedOrder } from "@/types/payment-transaction";
 
 /** Độ trễ giả lập cho mock API (ms) */
 const MOCK_LATENCY = 700;
@@ -130,6 +131,16 @@ const users: UserRecord[] = [
       { courseId: "yc_2k10_2027", enrolledAt: "2026-05-02T00:00:00Z", orderId: "ord_1007" },
     ],
   },
+  {
+    // Đã mua rồi HOÀN TIỀN (đối soát tiền ra) — quyền học đã bị thu hồi nên KHÔNG có enrollments
+    id: "u_st7",
+    fullName: "Hoàng Anh Tuấn",
+    email: "tuan.hoang@gmail.com",
+    phone: "0937777777",
+    role: "student",
+    password: "123456",
+    createdAt: "2026-05-31T20:50:00Z",
+  },
 ];
 
 /** Đơn hàng mock — phục vụ bảng quản trị + thống kê doanh thu */
@@ -142,7 +153,190 @@ const orders: Order[] = [
   { id: "ord_1007", orderCode: "HOACHEM-2K10-K1L2", userId: "u_st6", courseId: "yc_2k10_2027", amount: 2_200_000, status: "paid", paymentMethod: "sepay", paidAt: "2026-05-02T16:22:00Z", createdAt: "2026-05-02T16:11:00Z" },
   { id: "ord_1005", orderCode: "HOACHEM-2K10-M3N4", userId: "u_st5", courseId: "yc_2k10_2027", amount: 2_200_000, status: "pending", paymentMethod: "sepay", createdAt: "2026-06-28T20:00:00Z" },
   { id: "ord_1008", orderCode: "HOACHEM-2K9-O5P6", userId: "u_student", courseId: "yc_2k9_2026", amount: 2_500_000, status: "pending", paymentMethod: "sepay", createdAt: "2026-06-29T19:30:00Z" },
+  // Đã mua rồi hoàn tiền — minh hoạ vòng đời đầy đủ pending → paid → refunded qua suspense 2 chiều
+  { id: "ord_1009", orderCode: "HOACHEM-2K9-Q7R8", userId: "u_st7", courseId: "yc_2k9_2026", amount: 2_500_000, status: "refunded", paymentMethod: "sepay", paymentTxId: "tx_hist_001", refundTxId: "tx_hist_002", paidAt: "2026-06-01T08:00:05Z", refundedAt: "2026-07-05T11:05:00Z", createdAt: "2026-05-31T21:00:00Z" },
 ];
+
+/**
+ * Sổ quỹ 2 chiều (suspense) — mirror DATABASE_SCHEMA.md mục 9.1.
+ * Seed đa dạng: vài `unmatched` chiều in/out (kể cả lệch tiền, gõ sai nội dung, gateway manual),
+ * 1 cặp `reconciled` minh hoạ vòng đời đầy đủ ord_1009 (paid rồi refunded), 1 `ignored`.
+ */
+const paymentTransactions: PaymentTransaction[] = [
+  {
+    id: "tx_pay_001",
+    direction: "in",
+    gateway: "sepay",
+    sepayId: "FT26071701",
+    amount: 2_500_000,
+    transferContent: "chuyen tien hoc phi cho con",
+    accountNumber: "0987001122",
+    receivedAt: "2026-07-16T09:12:00Z",
+    status: "unmatched",
+    orderId: null,
+    matchedBy: null,
+    createdBy: null,
+    lastNotifiedAt: "2026-07-16T09:12:05Z",
+    rawPayload: {
+      gateway: "MBBank",
+      transactionDate: "2026-07-16 09:12:00",
+      accountNumber: "0987001122",
+      content: "chuyen tien hoc phi cho con",
+      transferAmount: 2500000,
+      referenceCode: "FT26071701",
+    },
+    createdAt: "2026-07-16T09:12:05Z",
+  },
+  {
+    id: "tx_pay_002",
+    direction: "in",
+    gateway: "sepay",
+    sepayId: "FT26071702",
+    amount: 2_150_000,
+    transferContent: "HOACHEM-2K10-M3N4",
+    accountNumber: "0912345678",
+    receivedAt: "2026-07-16T14:05:00Z",
+    status: "unmatched",
+    orderId: null,
+    matchedBy: null,
+    createdBy: null,
+    lastNotifiedAt: "2026-07-16T14:05:05Z",
+    rawPayload: {
+      gateway: "Vietcombank",
+      transactionDate: "2026-07-16 14:05:00",
+      accountNumber: "0912345678",
+      content: "HOACHEM-2K10-M3N4",
+      transferAmount: 2150000,
+      referenceCode: "FT26071702",
+    },
+    createdAt: "2026-07-16T14:05:05Z",
+  },
+  {
+    id: "tx_ref_001",
+    direction: "out",
+    gateway: "sepay",
+    sepayId: "FT26071510",
+    amount: 2_500_000,
+    transferContent: "hoan hoc phi ban Nguyen Van An",
+    accountNumber: "0931111111",
+    receivedAt: "2026-07-15T10:30:00Z",
+    status: "unmatched",
+    orderId: null,
+    matchedBy: null,
+    createdBy: null,
+    lastNotifiedAt: "2026-07-15T10:30:05Z",
+    rawPayload: {
+      source: "cron-sepay-poll",
+      amount_out: 2500000,
+      transaction_date: "2026-07-15 10:30:00",
+      accountNumber: "0931111111",
+      content: "hoan hoc phi ban Nguyen Van An",
+      reference_number: "FT26071510",
+    },
+    createdAt: "2026-07-15T10:30:05Z",
+  },
+  {
+    id: "tx_ref_002",
+    direction: "out",
+    gateway: "manual",
+    sepayId: "MANUAL-1752567600000",
+    amount: 2_200_000,
+    transferContent: "Hoan tien HOACHEM-2K10-E5F6 do doi y",
+    accountNumber: "0933333333",
+    receivedAt: "2026-07-15T16:00:00Z",
+    status: "unmatched",
+    orderId: null,
+    matchedBy: null,
+    note: "Sepay tạm gián đoạn poll chậm buổi sáng, admin đối chiếu tay từ sao kê ngân hàng",
+    createdBy: "u_admin",
+    lastNotifiedAt: "2026-07-15T16:00:05Z",
+    rawPayload: null,
+    createdAt: "2026-07-15T16:00:05Z",
+  },
+  {
+    id: "tx_hist_001",
+    direction: "in",
+    gateway: "sepay",
+    sepayId: "FT26060100",
+    amount: 2_500_000,
+    transferContent: "HOACHEM-2K9-Q7R8",
+    accountNumber: "0937777777",
+    receivedAt: "2026-06-01T08:00:00Z",
+    status: "reconciled",
+    orderId: "ord_1009",
+    matchedBy: "auto",
+    matchedAt: "2026-06-01T08:00:05Z",
+    reconciledAt: "2026-06-01T08:00:05Z",
+    createdBy: null,
+    rawPayload: {
+      gateway: "MBBank",
+      transactionDate: "2026-06-01 08:00:00",
+      accountNumber: "0937777777",
+      content: "HOACHEM-2K9-Q7R8",
+      transferAmount: 2500000,
+      referenceCode: "FT26060100",
+    },
+    createdAt: "2026-06-01T08:00:05Z",
+  },
+  {
+    id: "tx_hist_002",
+    direction: "out",
+    gateway: "sepay",
+    sepayId: "FT26070500",
+    amount: 2_500_000,
+    transferContent: "HOACHEM-2K9-Q7R8",
+    accountNumber: "0937777777",
+    receivedAt: "2026-07-05T11:00:00Z",
+    status: "reconciled",
+    orderId: "ord_1009",
+    matchedBy: "auto",
+    matchedAt: "2026-07-05T11:05:00Z",
+    reconciledAt: "2026-07-05T11:05:00Z",
+    enrollmentRevoked: true,
+    note: "Học sinh yêu cầu huỷ khoá trong 7 ngày, đã hoàn 100% và thu hồi quyền học theo chính sách",
+    createdBy: null,
+    rawPayload: {
+      source: "cron-sepay-poll",
+      amount_out: 2500000,
+      transaction_date: "2026-07-05 11:00:00",
+      accountNumber: "0937777777",
+      content: "HOACHEM-2K9-Q7R8",
+      reference_number: "FT26070500",
+    },
+    createdAt: "2026-07-05T11:05:00Z",
+  },
+  {
+    id: "tx_ignore_001",
+    direction: "in",
+    gateway: "sepay",
+    sepayId: "FT26071001",
+    amount: 500_000,
+    transferContent: "chuyen tien an uong",
+    accountNumber: "0999888777",
+    receivedAt: "2026-07-10T19:20:00Z",
+    status: "ignored",
+    orderId: null,
+    matchedBy: "admin",
+    matchedAt: "2026-07-11T08:00:00Z",
+    note: "Chuyển nhầm tài khoản — không phải giao dịch mua khoá, đã liên hệ xác minh với người chuyển",
+    createdBy: "u_admin",
+    rawPayload: {
+      gateway: "ACB",
+      transactionDate: "2026-07-10 19:20:00",
+      accountNumber: "0999888777",
+      content: "chuyen tien an uong",
+      transferAmount: 500000,
+      referenceCode: "FT26071001",
+    },
+    createdAt: "2026-07-10T19:20:05Z",
+  },
+];
+
+/** Parse orderCode dạng HOACHEM-XXXX-XXXX từ nội dung chuyển khoản (khớp mục A1) */
+function parseOrderCode(text: string): string | null {
+  const m = text.toUpperCase().match(/HOACHEM-[A-Z0-9]+-[A-Z0-9]+/);
+  return m ? m[0] : null;
+}
 
 /** Bỏ password trước khi trả ra ngoài */
 export function toPublicUser(u: UserRecord): User {
@@ -347,6 +541,13 @@ export const db = {
         });
       }
       return toPublicUser(user);
+    },
+
+    /** Thu hồi quyền học 1 khoá (dùng khi hoàn tiền kèm chính sách enrollmentRevoked) */
+    revokeEnrollment: (userId: string, courseId: string): void => {
+      const user = users.find((u) => u.id === userId);
+      if (!user?.enrollments) return;
+      user.enrollments = user.enrollments.filter((e) => e.courseId !== courseId);
     },
 
     create: (data: { fullName: string; email: string; phone?: string; password: string }) => {
@@ -663,6 +864,126 @@ export const db = {
         db.users.enroll(order.userId, order.courseId, order.id);
       }
       return order;
+    },
+  },
+
+  /** Đối soát tiền vào/ra — sổ quỹ 2 chiều (suspense), chỉ admin thao tác */
+  paymentTransactions: {
+    /** Danh sách, lọc theo status (mặc định unmatched ở tầng route) và direction; mới nhất lên đầu */
+    getAll: (filter?: { status?: string; direction?: string }): PaymentTransaction[] => {
+      let list = paymentTransactions;
+      if (filter?.status) list = list.filter((t) => t.status === filter.status);
+      if (filter?.direction) list = list.filter((t) => t.direction === filter.direction);
+      return [...list].sort(
+        (a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime(),
+      );
+    },
+
+    findById: (id: string): PaymentTransaction | null =>
+      paymentTransactions.find((t) => t.id === id) ?? null,
+
+    /** Gợi ý order khớp orderCode/số tiền theo đúng chiều (in→pending, out→paid) */
+    getSuggestedOrders: (tx: PaymentTransaction): SuggestedOrder[] => {
+      const candidateStatus = tx.direction === "in" ? "pending" : "paid";
+      const parsedCode = parseOrderCode(tx.transferContent);
+      const scored = orders
+        .filter((o) => o.status === candidateStatus)
+        .map((o) => ({
+          order: o,
+          codeMatch: parsedCode !== null && o.orderCode.toUpperCase() === parsedCode,
+          amountMatch: o.amount === tx.amount,
+        }))
+        .filter((c) => c.codeMatch || c.amountMatch)
+        .sort((a, b) => Number(b.codeMatch) - Number(a.codeMatch));
+
+      return scored.map(({ order }) => {
+        const user = users.find((u) => u.id === order.userId);
+        const course = allCourses.find((c) => c.id === order.courseId);
+        return {
+          id: order.id,
+          orderCode: order.orderCode,
+          amount: order.amount,
+          status: order.status,
+          studentName: user?.fullName ?? "—",
+          courseTitle: course?.title ?? "—",
+        };
+      });
+    },
+
+    /** Admin gán tay 1 giao dịch treo vào 1 order — reconcile ngay (idempotent, chỉ chạy khi đang unmatched) */
+    match: (
+      id: string,
+      data: { orderId: string; enrollmentRevoked?: boolean; note?: string },
+    ):
+      | { ok: true; transaction: PaymentTransaction; order: Order }
+      | { ok: false; error: string; status: number } => {
+      const tx = paymentTransactions.find((t) => t.id === id);
+      if (!tx) return { ok: false, error: "Không tìm thấy giao dịch", status: 404 };
+      if (tx.status !== "unmatched") {
+        return { ok: false, error: "Giao dịch này đã được xử lý, không thể gán lại", status: 409 };
+      }
+
+      const order = orders.find((o) => o.id === data.orderId);
+      if (!order) return { ok: false, error: "Không tìm thấy đơn hàng", status: 404 };
+
+      if (tx.direction === "in" && order.status !== "pending") {
+        return {
+          ok: false,
+          error: "Đơn hàng phải đang chờ thanh toán để khớp với tiền vào",
+          status: 400,
+        };
+      }
+      if (tx.direction === "out" && order.status !== "paid") {
+        return {
+          ok: false,
+          error: "Đơn hàng phải đang ở trạng thái đã thanh toán để khớp với tiền hoàn",
+          status: 400,
+        };
+      }
+
+      const now = new Date().toISOString();
+      tx.orderId = order.id;
+      tx.matchedBy = "admin";
+      tx.matchedAt = now;
+      if (data.note) tx.note = data.note;
+
+      if (tx.direction === "in") {
+        order.status = "paid";
+        order.paidAt = now;
+        order.paymentTxId = tx.id;
+        order.sepayTxId = tx.sepayId;
+        db.users.enroll(order.userId, order.courseId, order.id);
+      } else {
+        order.status = "refunded";
+        order.refundedAt = now;
+        order.refundTxId = tx.id;
+        tx.enrollmentRevoked = data.enrollmentRevoked ?? false;
+        if (data.enrollmentRevoked) {
+          db.users.revokeEnrollment(order.userId, order.courseId);
+        }
+      }
+
+      tx.reconciledAt = now;
+      tx.status = "reconciled";
+
+      return { ok: true, transaction: tx, order };
+    },
+
+    /** Admin đánh dấu "không liên quan mua/hoàn khoá" — note bắt buộc, orderId giữ null vĩnh viễn */
+    ignore: (
+      id: string,
+      note: string,
+    ): { ok: true; transaction: PaymentTransaction } | { ok: false; error: string; status: number } => {
+      const tx = paymentTransactions.find((t) => t.id === id);
+      if (!tx) return { ok: false, error: "Không tìm thấy giao dịch", status: 404 };
+      if (tx.status !== "unmatched") {
+        return { ok: false, error: "Giao dịch này đã được xử lý", status: 409 };
+      }
+      tx.status = "ignored";
+      tx.matchedBy = "admin";
+      tx.matchedAt = new Date().toISOString();
+      tx.note = note;
+      return { ok: true, transaction: tx };
     },
   },
 
